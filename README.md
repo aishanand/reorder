@@ -37,8 +37,8 @@ Edit `src/main/resources/application.properties`:
 
 ```properties
 spring.datasource.url=jdbc:postgresql://localhost:5432/audiobooksdb
-spring.datasource.username=postgres
-spring.datasource.password=postgres
+spring.datasource.username=audio
+spring.datasource.password=audio
 ```
 
 ### 3. Run

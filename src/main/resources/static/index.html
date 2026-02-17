@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Audiobooks</title>
+
+    <link rel="stylesheet" href="https://cdn.datatables.net/2.0.3/css/dataTables.dataTables.min.css" />
+    <link rel="stylesheet" href="https://cdn.datatables.net/rowreorder/1.5.0/css/rowReorder.dataTables.min.css" />
+    <link rel="stylesheet" href="https://cdn.datatables.net/select/2.0.3/css/select.dataTables.min.css" />
+
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+          background: #0f1117;
+          color: #e2e8f0;
+          min-height: 100vh;
+          padding: 32px 24px;
+        }
+
+        header { max-width: 1340px; margin: 0 auto 24px; }
+        header h1 {
+          font-size: 1.8rem; font-weight: 700;
+          background: linear-gradient(135deg, #6366f1, #a78bfa);
+          -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+          background-clip: text; margin-bottom: 5px;
+        }
+        header p { color: #64748b; font-size: 0.85rem; }
+
+        .card {
+          max-width: 1340px; margin: 0 auto;
+          background: #1e2130; border: 1px solid #2d3148;
+          border-radius: 16px; padding: 22px;
+          box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+
+        /* ── Toolbar ─────────────────────────────────────────────────── */
+        .toolbar {
+          display: flex; align-items: center; gap: 10px;
+          margin-bottom: 16px; flex-wrap: wrap;
+        }
+
+        .btn {
+          padding: 7px 16px; border-radius: 8px; border: none;
+          font-size: 0.82rem; font-weight: 600; cursor: pointer;
+          transition: all .15s; white-space: nowrap;
+        }
+        .btn-purple {
+          background: linear-gradient(135deg, #6366f1, #818cf8); color: #fff;
+        }
+        .btn-purple:hover   { opacity: .85; transform: translateY(-1px); }
+        .btn-purple:disabled { opacity: .3; cursor: not-allowed; transform: none; }
+        .btn-gray {
+          background: #374151; color: #e5e7eb;
+        }
+        .btn-gray:hover   { background: #4b5563; }
+        .btn-gray:disabled { opacity: .3; cursor: not-allowed; }
+
+        .sep { width: 1px; height: 30px; background: #2d3148; margin: 0 6px; }
+
+        /* ── Move-to widget ──────────────────────────────────────────── */
+        .move-widget {
+          display: flex; align-items: center; gap: 8px;
+          background: #151720; border: 1px solid #2d3148;
+          border-radius: 10px; padding: 5px 12px;
+          margin-left: auto;
+        }
+        .mw-label { font-size: 0.78rem; color: #64748b; white-space: nowrap; }
+        #moveTitle {
+          font-size: 0.78rem; color: #a78bfa;
+          max-width: 170px; overflow: hidden;
+          text-overflow: ellipsis; white-space: nowrap;
+        }
+        #moveTitle.empty { color: #4b5563; font-style: italic; }
+        #moveToInput {
+          width: 60px; background: #0f1117;
+          border: 1px solid #374151; border-radius: 6px;
+          color: #e2e8f0; font-size: 0.85rem;
+          padding: 5px 8px; text-align: center; outline: none;
+          transition: border-color .15s;
+        }
+        #moveToInput:focus { border-color: #6366f1; }
+        #moveToInput::-webkit-inner-spin-button,
+        #moveToInput::-webkit-outer-spin-button { -webkit-appearance: none; }
+        #btnMove {
+          padding: 5px 14px;
+          background: linear-gradient(135deg, #4f46e5, #7c3aed);
+          color: #fff; border: none; border-radius: 7px;
+          font-size: 0.81rem; font-weight: 600; cursor: pointer;
+          transition: all .15s;
+        }
+        #btnMove:hover   { opacity: .85; transform: translateY(-1px); }
+        #btnMove:disabled { opacity: .3; cursor: not-allowed; transform: none; }
+
+        /* ── Table ───────────────────────────────────────────────────── */
+        #dt { width: 100% !important; border-collapse: collapse; }
+
+        #dt thead th {
+          background: #151720; color: #a78bfa;
+          font-size: 0.76rem; font-weight: 700;
+          letter-spacing: .05em; text-transform: uppercase;
+          padding: 11px 13px; border-bottom: 2px solid #2d3148;
+        }
+
+        #dt tbody tr {
+          border-bottom: 1px solid #23263a;
+          transition: background .1s; cursor: pointer;
+        }
+        #dt tbody tr:hover  { background: #252840; }
+        #dt tbody td { padding: 10px 13px; font-size: 0.87rem; color: #cbd5e1; vertical-align: middle; }
+
+        /* pinned */
+        #dt tbody tr.pinned-row { background: rgba(99,102,241,.08); }
+        #dt tbody tr.pinned-row td:first-child { border-left: 3px solid #6366f1; }
+
+        /* move-selected (overrides pinned tint) */
+        #dt tbody tr.move-sel { background: rgba(124,58,237,.20) !important; }
+        #dt tbody tr.move-sel td:first-child { border-left: 3px solid #a78bfa !important; }
+
+        td.drag-cell { cursor: grab; }
+        td.drag-cell:active { cursor: grabbing; }
+        .drag-icon { color: #374151; font-size: 1rem; letter-spacing: -2px; user-select: none; }
+
+        .pin-cb {
+          appearance: none; -webkit-appearance: none;
+          width: 17px; height: 17px;
+          border: 2px solid #4b5563; border-radius: 5px;
+          cursor: pointer; position: relative;
+          transition: border-color .15s, background .15s;
+        }
+        .pin-cb:checked { background: #6366f1; border-color: #6366f1; }
+        .pin-cb:checked::after {
+          content: '\2713'; position: absolute;
+          color: #fff; font-size: 11px; font-weight: 700;
+          top: -1px; left: 2px;
+        }
+
+        .genre-badge {
+          display: inline-block; padding: 2px 9px;
+          border-radius: 20px; font-size: 0.72rem;
+          font-weight: 600; letter-spacing: .03em; white-space: nowrap;
+        }
+
+        .pin-chip {
+          display: inline-block;
+          background: rgba(99,102,241,.2); color: #a78bfa;
+          border: 1px solid rgba(99,102,241,.4); border-radius: 12px;
+          font-size: 0.68rem; padding: 1px 7px;
+          margin-left: 5px; vertical-align: middle;
+        }
+
+        /* DataTables chrome */
+        .dataTables_wrapper .dataTables_filter input,
+        .dataTables_wrapper .dataTables_length select {
+          background: #151720; border: 1px solid #2d3148;
+          color: #e2e8f0; border-radius: 6px; padding: 4px 9px;
+        }
+        .dataTables_wrapper .dataTables_info,
+        .dataTables_wrapper .dataTables_paginate { color: #64748b; font-size: 0.78rem; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button { color: #94a3b8 !important; border-radius: 5px !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current {
+          background: #6366f1 !important; border-color: #6366f1 !important; color: #fff !important;
+        }
+
+        /* toast */
+        #toast {
+          position: fixed; bottom: 26px; right: 26px;
+          background: #1e2130; border: 1px solid #6366f1; color: #e2e8f0;
+          padding: 11px 18px; border-radius: 10px; font-size: 0.84rem;
+          box-shadow: 0 4px 20px rgba(0,0,0,.5);
+          opacity: 0; transform: translateY(10px);
+          transition: all .25s; z-index: 9999; pointer-events: none;
+        }
+        #toast.show { opacity: 1; transform: translateY(0); }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Audiobooks Library</h1>
+    <p>Drag handle to reorder &nbsp;&middot;&nbsp; Pin checkbox to float to top &nbsp;&middot;&nbsp; <strong style="color:#a78bfa">Click any row</strong> then type a position number to move it there instantly</p>
+</header>
+
+<div class="card">
+    <div class="toolbar">
+
+        <button class="btn btn-purple" id="btnPinTop" disabled>&#8679; Pin to Top</button>
+        <button class="btn btn-gray"   id="btnUnpin"  disabled>&#10005; Unpin</button>
+
+        <div class="sep"></div>
+
+        <!-- Move-to-position widget -->
+        <div class="move-widget">
+            <span class="mw-label">Move</span>
+            <span id="moveTitle" class="empty">click a row to select</span>
+            <span class="mw-label">to position</span>
+            <input type="number" id="moveToInput" min="1" placeholder="#" />
+            <button id="btnMove" disabled>Go &rarr;</button>
+        </div>
+
+    </div>
+
+    <table id="dt">
+        <thead>
+        <tr>
+            <th style="width:36px"></th>
+            <th style="width:44px">Pin</th>
+            <th style="width:46px">#</th>
+            <th>Title</th>
+            <th>Author</th>
+            <th>Genre</th>
+            <th>Duration</th>
+        </tr>
+        </thead>
+    </table>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/2.0.3/js/dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/rowreorder/1.5.0/js/dataTables.rowReorder.min.js"></script>
+<script src="https://cdn.datatables.net/select/2.0.3/js/dataTables.select.min.js"></script>
+
+<script>
+    const API = '/api/audiobooks';
+
+    // ── Toast ──────────────────────────────────────────────────────────────
+    function toast(msg, ms) {
+      ms = ms || 2800;
+      var t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._t);
+      t._t = setTimeout(function(){ t.classList.remove('show'); }, ms);
+    }
+
+    // ── Genre colours ──────────────────────────────────────────────────────
+    var GC = {
+      'Sci-Fi':['#1e3a5f','#60a5fa'],'Fantasy':['#2d1b5e','#a78bfa'],
+      'Dystopia':['#3d1515','#f87171'],'Classic':['#1a2e1a','#6ee7b7'],
+      'Thriller':['#3d2a00','#fbbf24'],'Mystery':['#1f1f3d','#818cf8'],
+      'Memoir':['#1a2a2a','#2dd4bf'],'Non-Fiction':['#1f2937','#9ca3af'],
+      'Fiction':['#1a1a2e','#c4b5fd'],'Crime':['#2d1515','#fca5a5'],
+      'Post-Apocalyptic':['#1c1c1c','#a3a3a3'],'Mythology':['#3d2000','#fb923c'],
+      'Philosophy':['#1a1a2e','#818cf8'],'Self-Help':['#1a2e1a','#34d399'],
+      'Finance':['#1a2a1a','#4ade80'],'Business':['#1e2d1e','#86efac']
+    };
+
+    function badge(g) {
+      var c = GC[g] || ['#1e293b','#94a3b8'];
+      return '<span class="genre-badge" style="background:'+c[0]+';color:'+c[1]+'">'+g+'</span>';
+    }
+    function dur(m) {
+      var h = Math.floor(m/60), mm = m%60;
+      return h > 0 ? h+'h '+mm+'m' : mm+'m';
+    }
+
+    // ── Move-to state ──────────────────────────────────────────────────────
+    var selId   = null;
+    var selData = null;
+
+    function selectRow(data, node) {
+      // Deselect if clicking same row again
+      if (data && selId === data.id) {
+        $('#dt tbody tr.move-sel').removeClass('move-sel');
+        selId = null; selData = null;
+        $('#moveTitle').text('click a row to select').addClass('empty');
+        $('#btnMove').prop('disabled', true);
+        return;
+      }
+
+      $('#dt tbody tr.move-sel').removeClass('move-sel');
+      selId = data ? data.id : null;
+      selData = data || null;
+
+      if (data && node) {
+        $(node).addClass('move-sel');
+        var short = data.title.length > 26 ? data.title.substring(0,24)+'...' : data.title;
+        $('#moveTitle').text(short).removeClass('empty');
+        $('#moveToInput').val(Math.round(data.readOrder));
+        $('#btnMove').prop('disabled', false);
+        $('#moveToInput').focus().select();
+      } else {
+        $('#moveTitle').text('click a row to select').addClass('empty');
+        $('#btnMove').prop('disabled', true);
+      }
+    }
+
+    // ── DataTable ──────────────────────────────────────────────────────────
+    var dt;
+
+    $(function(){
+
+      dt = $('#dt').DataTable({
+        ajax: { url: API, dataSrc: 'data', cache: false },
+        columns: [
+          // 0 drag handle
+          { data: null, orderable: false, searchable: false, className: 'drag-cell',
+            render: function(){ return '<span class="drag-icon">&#9646;&#9646;</span>'; } },
+          // 1 pin checkbox
+          { data: 'pinned', orderable: false, searchable: false,
+            render: function(v, type, row){
+              if (type !== 'display') return v;
+              return '<input type="checkbox" class="pin-cb" data-id="'+row.id+'"'+(v?' checked':'')+
+                     ' title="'+(v?'Pinned — click to unpin':'Click to pin to top')+'">';
+            }
+          },
+          // 2 position
+          { data: 'readOrder', orderable: false, searchable: false,
+            render: function(v){ return '<span style="color:#4b5563;font-size:.79rem">'+Math.round(v)+'</span>'; }
+          },
+          // 3 title
+          { data: 'title',
+            render: function(v, type, row){
+              if (type !== 'display') return v;
+              var chip = row.pinned ? '<span class="pin-chip">pinned</span>' : '';
+              return '<strong style="color:#e2e8f0">'+v+'</strong>'+chip;
+            }
+          },
+          // 4 author
+          { data: 'author', render: function(v){ return '<span style="color:#94a3b8">'+v+'</span>'; } },
+          // 5 genre
+          { data: 'genre',  render: function(v,t){ return t==='display'?badge(v):v; } },
+          // 6 duration
+          { data: 'durationMin',
+            render: function(v,t){ return t==='display'?'<span style="color:#64748b;font-size:.81rem">'+dur(v)+'</span>':v; }
+          }
+        ],
+        order: [],
+        pageLength: 25,
+        lengthMenu: [10,25,50,100],
+        rowReorder: { dataSrc:'readOrder', selector:'td.drag-cell', update:false },
+        createdRow: function(row, data){ if (data.pinned) $(row).addClass('pinned-row'); },
+        dom: '<"top"lf>rt<"bottom"ip>',
+        language: {
+          search: 'Search:',
+          lengthMenu: 'Show _MENU_ books',
+          info: 'Showing _START_&#8211;_END_ of _TOTAL_',
+          paginate: { previous: '&lsaquo;', next: '&rsaquo;' }
+        }
+      });
+
+      // Re-apply move-selected highlight after every draw (page change etc)
+      dt.on('draw', function(){
+        if (!selId) return;
+        dt.rows().every(function(){
+          var d = this.data();
+          if (d && d.id === selId) {
+            $(this.node()).addClass('move-sel');
+            selData = d;
+          }
+        });
+      });
+
+      // ── Click row to select for move ──────────────────────────────────
+      $('#dt').on('click', 'tbody tr', function(e){
+        // ignore clicks on the checkbox or drag handle
+        if ($(e.target).hasClass('pin-cb') || $(e.target).hasClass('drag-icon')) return;
+        var d = dt.row(this).data();
+        if (!d) return;
+        selectRow(d, this);
+      });
+
+      // ── Go button ─────────────────────────────────────────────────────
+      $('#btnMove').on('click', doMove);
+      $('#moveToInput').on('keydown', function(e){ if (e.key === 'Enter') doMove(); });
+
+      function doMove() {
+        if (!selId || !selData) return;
+
+        var targetPos = parseInt($('#moveToInput').val(), 10);
+        if (isNaN(targetPos) || targetPos < 1) {
+          toast('Enter a valid position (1 or higher)');
+          $('#moveToInput').focus();
+          return;
+        }
+
+        // Get all rows in current display order (all pages)
+        var all = dt.rows({ order: 'current' }).data().toArray();
+        var total = all.length;
+
+        if (targetPos > total) {
+          toast('Max position is ' + total);
+          $('#moveToInput').val(total);
+          return;
+        }
+
+        var curIdx = all.findIndex(function(r){ return r.id === selId; });
+        if (curIdx === -1) { toast('Row not found — re-select it'); return; }
+
+        var tgtIdx = targetPos - 1;
+        if (curIdx === tgtIdx) { toast('Already at position ' + targetPos); return; }
+
+        // Splice the row to its new position
+        var reordered = all.slice();
+        var moved = reordered.splice(curIdx, 1)[0];
+        reordered.splice(tgtIdx, 0, moved);
+
+        // Build payload — assign integer 1..N to every row
+        var params = new URLSearchParams();
+        reordered.forEach(function(row, idx){
+          params.append('data['+row.id+'][readOrder]', idx + 1);
+        });
+
+        $('#btnMove').prop('disabled', true).text('Moving...');
+
+        fetch(API + '/reorder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: params.toString()
+        })
+        .then(function(r){ return r.json(); })
+        .then(function(){
+          dt.ajax.reload(null, false);
+          toast('Moved "' + moved.title + '" to position ' + targetPos);
+        })
+        .catch(function(){ toast('Move failed — try again'); })
+        .finally(function(){
+          $('#btnMove').prop('disabled', false).text('Go \u2192');
+        });
+      }
+
+      // ── RowReorder drag ────────────────────────────────────────────────
+      dt.on('row-reorder', function(e, diff){
+        if (!diff || diff.length === 0) return;
+        var params = new URLSearchParams();
+        diff.forEach(function(d){
+          var rd = dt.row(d.node).data();
+          params.append('data['+rd.id+'][readOrder]', d.newPosition + 1);
+        });
+        fetch(API + '/reorder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: params.toString()
+        })
+        .then(function(r){ return r.json(); })
+        .then(function(){ dt.ajax.reload(null, false); toast('Order saved'); })
+        .catch(function(){ toast('Failed to save order'); });
+      });
+
+      // ── Per-row pin checkbox ───────────────────────────────────────────
+      $('#dt').on('change', '.pin-cb', function(){
+        var id     = parseInt($(this).data('id'));
+        var pinned = this.checked;
+        var self   = this;
+        fetch(API + '/pin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids:[id], pinned:pinned })
+        })
+        .then(function(r){ return r.json(); })
+        .then(function(){ dt.ajax.reload(null, false); toast(pinned ? 'Pinned to top!' : 'Unpinned'); })
+        .catch(function(){ self.checked = !pinned; toast('Failed to update pin'); });
+      });
+
+      // ── Toolbar bulk pin/unpin ─────────────────────────────────────────
+      $('#dt').on('change', '.pin-cb', refreshToolbar);
+
+      function refreshToolbar(){
+        var checked   = $('#dt tbody .pin-cb:checked').length;
+        var unchecked = $('#dt tbody .pin-cb:not(:checked)').length;
+        $('#btnPinTop').prop('disabled', unchecked === 0);
+        $('#btnUnpin').prop('disabled', checked === 0);
+      }
+
+      $('#btnPinTop').on('click', function(){
+        var ids = [];
+        $('#dt tbody .pin-cb:not(:checked)').each(function(){ ids.push(parseInt($(this).data('id'))); });
+        if (!ids.length) return;
+        bulkPin(ids, true);
+      });
+
+      $('#btnUnpin').on('click', function(){
+        var ids = [];
+        $('#dt tbody .pin-cb:checked').each(function(){ ids.push(parseInt($(this).data('id'))); });
+        if (!ids.length) return;
+        bulkPin(ids, false);
+      });
+
+      function bulkPin(ids, pinned){
+        fetch(API + '/pin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids:ids, pinned:pinned })
+        })
+        .then(function(r){ return r.json(); })
+        .then(function(){
+          dt.ajax.reload(null, false);
+          toast((pinned ? ids.length + ' book(s) pinned to top' : ids.length + ' book(s) unpinned'));
+          refreshToolbar();
+        })
+        .catch(function(){ toast('Bulk pin failed'); });
+      }
+
+    });
+</script>
+</body>
+</html>
